@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>₱6,000 Savings Tracker</title>
+  <style>
+    :root { --bg:#10131a; --card:#1b202b; --border:#303746; --text:#f1f3f8; --muted:#9ba5b5; --green:#65d6a1; --red:#ff7777; --blue:#79aaff; }
+    * { box-sizing:border-box; }
+    body { margin:0; padding:20px; background:var(--bg); color:var(--text); font-family:Arial,sans-serif; }
+    .container { max-width:850px; margin:auto; }
+    header { margin:15px 0 25px; }
+    h1 { margin-bottom:5px; font-size:27px; }
+    .subtitle,.muted { color:var(--muted); }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:20px; margin-bottom:17px; }
+    .grid { display:grid; grid-template-columns:repeat(2,1fr); gap:12px; }
+    .stat { padding:15px; border-radius:10px; background:#242b38; }
+    .stat small { color:var(--muted); }
+    .stat h2 { margin:9px 0 0; font-size:23px; }
+    .green { color:var(--green); }.red{color:var(--red)}.blue{color:var(--blue)}
+    .progress-bg { height:15px; background:#343b49; border-radius:20px; overflow:hidden; margin:15px 0; }
+    .progress-bar { width:0; height:100%; background:var(--green); border-radius:20px; transition:width .3s; }
+    input,select,button { width:100%; padding:12px; margin-top:7px; border-radius:8px; border:1px solid var(--border); background:#111722; color:var(--text); font-size:15px; }
+    label { display:block; margin-top:13px; font-size:13px; color:var(--muted); }
+    button { background:var(--green); color:#102219; border:none; font-weight:bold; cursor:pointer; }
+    button:hover { opacity:.85; }
+    button.delete { width:auto; padding:7px 11px; background:#563039; color:#ffb3b3; margin:0; }
+    .transaction { display:flex; justify-content:space-between; align-items:center; gap:12px; border-bottom:1px solid var(--border); padding:13px 0; }
+    .transaction:last-child { border-bottom:none; }
+    .transaction small { display:block; color:var(--muted); margin-top:5px; }
+    .transaction-right { display:flex; align-items:center; gap:10px; }
+    .estimate { font-size:15px; line-height:1.7; }
+    footer { text-align:center; color:var(--muted); font-size:12px; padding:15px; }
+    @media(max-width:500px){ body{padding:12px}.grid{grid-template-columns:1fr 1fr}.stat h2{font-size:19px} }
+  </style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>₱6,000 Savings Tracker</h1>
+    <p class="subtitle">Your personal money management dashboard.</p>
+  </header>
+
+  <section class="card">
+    <small class="muted">YOUR SAVINGS PROGRESS</small>
+    <h1 id="savings">₱0.00</h1>
+    <div class="progress-bg"><div class="progress-bar" id="progress"></div></div>
+    <p class="muted" id="percentage">0% completed</p>
+    <p>Remaining: <strong id="remaining">₱6,000.00</strong></p>
+    <label for="goal">Adjust your savings goal (₱)</label>
+    <input type="number" id="goal" min="1" value="6000">
+  </section>
+
+  <section class="card">
+    <h3>Financial Overview</h3>
+    <div class="grid">
+      <div class="stat"><small>Total Allowance</small><h2 class="blue" id="allowance">₱0</h2></div>
+      <div class="stat"><small>Additional Income</small><h2 class="green" id="income">₱0</h2></div>
+      <div class="stat"><small>Total Expenses</small><h2 class="red" id="expenses">₱0</h2></div>
+      <div class="stat"><small>Remaining Balance</small><h2 class="green" id="balance">₱0</h2></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h3>Add a Transaction</h3>
+    <form id="transactionForm">
+      <label for="type">Transaction Type</label>
+      <select id="type" required>
+        <option value="allowance">Daily Allowance</option>
+        <option value="income">Additional Income</option>
+        <option value="expense">Expense</option>
+      </select>
+      <label for="amount">Amount (₱)</label>
+      <input type="number" id="amount" min="0.01" step="0.01" placeholder="Enter amount" required>
+      <label for="description">Description</label>
+      <input type="text" id="description" placeholder="e.g. School allowance, food, freelance work">
+      <label for="date">Date</label>
+      <input type="date" id="date" required>
+      <button type="submit">+ Add Transaction</button>
+    </form>
+  </section>
+
+  <section class="card">
+    <h3>Goal Calculator</h3>
+    <p class="muted">Estimate how long it will take to reach your target.</p>
+    <div class="estimate">
+      <p>Average daily savings: <strong id="average">₱0.00</strong></p>
+      <p>Estimated days remaining: <strong id="days">Not enough data</strong></p>
+      <p>Estimated completion: <strong id="completion">Not available</strong></p>
+    </div>
+    <small class="muted">Estimates use your average net savings per calendar day, starting from your first recorded transaction.</small>
+  </section>
+
+  <section class="card">
+    <h3>Transaction History</h3>
+    <div id="history"><p class="muted">No transactions recorded yet.</p></div>
+  </section>
+  <footer>Personal Savings Tracker | Data saved in this browser</footer>
+</div>
+
+<script>
+const DEFAULT_GOAL=6000;
+let transactions=[];
+try{transactions=JSON.parse(localStorage.getItem("savingsTransactions"))||[];if(!Array.isArray(transactions))transactions=[];}catch{transactions=[]}
+let goal=Number(localStorage.getItem("savingsGoal"))||DEFAULT_GOAL;
+const $=id=>document.getElementById(id);
+$("goal").value=goal;
+$("date").value=new Date().toLocaleDateString("en-CA");
+const money=amount=>new Intl.NumberFormat("en-PH",{style:"currency",currency:"PHP"}).format(amount);
+function saveData(){localStorage.setItem("savingsTransactions",JSON.stringify(transactions));localStorage.setItem("savingsGoal",goal)}
+function calculate(){
+  const allowance=transactions.filter(t=>t.type==="allowance").reduce((sum,t)=>sum+t.amount,0);
+  const income=transactions.filter(t=>t.type==="income").reduce((sum,t)=>sum+t.amount,0);
+  const expenses=transactions.filter(t=>t.type==="expense").reduce((sum,t)=>sum+t.amount,0);
+  const balance=allowance+income-expenses;
+  const savings=Math.max(0,balance);
+  const remaining=Math.max(0,goal-savings);
+  const percentage=goal>0?Math.min(100,(savings/goal)*100):0;
+  $("savings").textContent=money(savings);$("remaining").textContent=money(remaining);
+  $("percentage").textContent=percentage.toFixed(1)+"% completed";
+  $("progress").style.width=percentage+"%";
+  $("allowance").textContent=money(allowance);$("income").textContent=money(income);
+  $("expenses").textContent=money(expenses);$("balance").textContent=money(balance);
+  calculateEstimate(savings,remaining);renderHistory();
+  if(savings>=goal)$("percentage").textContent="🎉 Congratulations! You reached your goal!";
+}
+function calculateEstimate(savings,remaining){
+  if(transactions.length===0){$("average").textContent=money(0);$("days").textContent="Not enough data";$("completion").textContent="Not available";return}
+  const dates=transactions.map(t=>t.date).sort();
+  const firstDate=new Date(dates[0]+"T00:00:00");const today=new Date();today.setHours(0,0,0,0);
+  const elapsed=Math.max(1,Math.floor((today-firstDate)/86400000)+1);
+  const average=savings/elapsed;$("average").textContent=money(average);
+  if(remaining===0){$("days").textContent="Goal reached!";$("completion").textContent="Congratulations!";return}
+  if(average<=0){$("days").textContent="Not enough savings";$("completion").textContent="Not available";return}
+  const days=Math.ceil(remaining/average);$("days").textContent=days+" days";
+  const completionDate=new Date();completionDate.setDate(completionDate.getDate()+days);
+  $("completion").textContent=completionDate.toLocaleDateString("en-PH",{year:"numeric",month:"long",day:"numeric"});
+}
+$("transactionForm").addEventListener("submit",function(e){
+  e.preventDefault();const type=$("type").value;const amount=Number($("amount").value);
+  const description=$("description").value.trim();const date=$("date").value;
+  if(!Number.isFinite(amount)||amount<=0||!date){alert("Please enter a valid amount and date.");return}
+  transactions.push({id:crypto.randomUUID(),type,amount,description:description||type,date});
+  saveData();calculate();$("amount").value="";$("description").value="";
+});
+function renderHistory(){
+  const history=$("history");
+  if(transactions.length===0){history.innerHTML='<p class="muted">No transactions recorded yet.</p>';return}
+  history.innerHTML="";
+  [...transactions].sort((a,b)=>b.date.localeCompare(a.date)).forEach(t=>{
+    const row=document.createElement("div");row.className="transaction";
+    const left=document.createElement("div");const name=document.createElement("strong");const date=document.createElement("small");
+    name.textContent=t.description;date.textContent=t.date+" • "+t.type.toUpperCase();left.append(name,date);
+    const right=document.createElement("div");right.className="transaction-right";const value=document.createElement("strong");
+    const sign=t.type==="expense"?"-":"+";value.textContent=sign+money(t.amount);value.className=t.type==="expense"?"red":"green";
+    const remove=document.createElement("button");remove.className="delete";remove.textContent="Delete";
+    remove.addEventListener("click",()=>{if(confirm("Delete this transaction?")){transactions=transactions.filter(item=>item.id!==t.id);saveData();calculate()}});
+    right.append(value,remove);row.append(left,right);history.append(row);
+  });
+}
+$("goal").addEventListener("change",function(){const newGoal=Number(this.value);if(!Number.isFinite(newGoal)||newGoal<=0){alert("Goal must be greater than zero.");this.value=goal;return}goal=newGoal;saveData();calculate()});
+calculate();
+</script>
+</body>
+</html>
